@@ -1,16 +1,32 @@
-# React + Vite
+## Role Based Access Control
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Implemented admin and user roles with protection on both server and client.
 
-Currently, two official plugins are available:
+### Roles
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `admin` — Can access admin-protected routes
+- `user` — Can access normal user routes but cannot access admin-only routes
 
-## React Compiler
+### Server-Side Protection
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+JWT authentication verifies the logged-in user.
 
-## Expanding the Oxlint configuration
+Admin routes use role-based middleware:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- Authentication required
+- Admin role required
+- Unauthorized users receive `401`
+- Authenticated non-admin users receive `403`
+
+### Client-Side Protection
+
+The React frontend checks the stored authentication token and user role.
+
+- Admin users can access the Admin page
+- Normal users see an Access Denied message
+- Admin navigation is displayed only for admin users
+
+### Admin Route
+
+```text
+GET /api/auth/admin
