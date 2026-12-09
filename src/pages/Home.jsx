@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import BlogCard from "../components/BlogCard";
 import heroImage from "../assets/hero.png";
 
-const API_URL = "http://localhost:3000/api/posts";
+const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/posts`;
 
 function Home() {
   const [posts, setPosts] = useState([]);
