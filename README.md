@@ -233,17 +233,23 @@ docs/
 
 These are suggested screenshot filenames. Add the corresponding image files before linking them below.
 
+
+## Screenshots
+
 ### Homepage
-![Homepage](docs/screenshots/homepage.png)
+![Homepage](docs/screenshots/homepage.jpeg)
 
 ### Blog Listing
-![Blog Listing](docs/screenshots/blog-list.png)
+![Blog Listing](docs/screenshots/blog-list.jpeg)
 
 ### Blog Detail
-![Blog Detail](docs/screenshots/blog-detail.png)
+![Blog Detail](docs/screenshots/blog-detail.jpeg)
 
 ### Admin Dashboard
-![Admin Dashboard](docs/screenshots/admin-dashboard.png)
+![Admin Dashboard](docs/screenshots/admin-dashboard.jpeg)
+
+### Mobile View
+![Mobile View](docs/screenshots/mobile-view.jpeg)
 
 ## Learning Outcomes
 
