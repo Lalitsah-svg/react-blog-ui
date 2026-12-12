@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
 
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+
+import { useAuth } from "../context/AuthContext";
 import heroImage from "../assets/hero.png";
 
 const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/posts`;
 
 function BlogDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { token, user, isAuthenticated, isAdmin } = useAuth();
 
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,12 +23,16 @@ function BlogDetail() {
 
   const [editForm, setEditForm] = useState({
     title: "",
-    content: "",
-    author: ""
+    content: ""
   });
 
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+
+  const canManagePost =
+    isAuthenticated &&
+    post &&
+    (isAdmin || Number(post.author_id) === Number(user?.id));
 
   useEffect(() => {
     const fetchPost = async () => {
@@ -48,8 +56,7 @@ function BlogDetail() {
 
         setEditForm({
           title: result.data.title,
-          content: result.data.content,
-          author: result.data.author || ""
+          content: result.data.content
         });
       } catch (err) {
         setError(err.message || "Something went wrong");
@@ -76,6 +83,11 @@ function BlogDetail() {
     setEditError("");
     setEditMessage("");
 
+    if (!token || !canManagePost) {
+      setEditError("You do not have permission to edit this post.");
+      return;
+    }
+
     if (!editForm.title.trim() || !editForm.content.trim()) {
       setEditError("Title and content are required.");
       return;
@@ -87,12 +99,12 @@ function BlogDetail() {
       const response = await fetch(`${API_URL}/${id}`, {
         method: "PUT",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
           title: editForm.title.trim(),
-          content: editForm.content.trim(),
-          author: editForm.author.trim() || "Anonymous"
+          content: editForm.content.trim()
         })
       });
 
@@ -106,8 +118,7 @@ function BlogDetail() {
 
       setEditForm({
         title: result.data.title,
-        content: result.data.content,
-        author: result.data.author || ""
+        content: result.data.content
       });
 
       setEditMessage("Post updated successfully.");
@@ -120,20 +131,26 @@ function BlogDetail() {
   };
 
   const handleDeletePost = async () => {
+    if (!token || !canManagePost) {
+      setDeleteError("You do not have permission to delete this post.");
+      return;
+    }
+
     const confirmed = window.confirm(
       "Are you sure you want to delete this post?"
     );
 
-    if (!confirmed) {
-      return;
-    }
+    if (!confirmed) return;
 
     try {
       setDeleteLoading(true);
       setDeleteError("");
 
       const response = await fetch(`${API_URL}/${id}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
       });
 
       const result = await response.json();
@@ -142,7 +159,7 @@ function BlogDetail() {
         throw new Error(result.message || "Failed to delete post.");
       }
 
-      window.location.href = "/";
+      navigate("/");
     } catch (err) {
       setDeleteError(err.message || "Something went wrong.");
       setDeleteLoading(false);
@@ -168,7 +185,6 @@ function BlogDetail() {
           <span className="category-badge">Error</span>
           <h2>Unable to load article</h2>
           <p>{error}</p>
-
           <Link to="/" className="back-link">
             ← Back to Home
           </Link>
@@ -177,9 +193,7 @@ function BlogDetail() {
     );
   }
 
-  if (!post) {
-    return null;
-  }
+  if (!post) return null;
 
   return (
     <main className="page-shell">
@@ -195,9 +209,7 @@ function BlogDetail() {
         )}
 
         {deleteError && (
-          <div className="form-error">
-            {deleteError}
-          </div>
+          <div className="form-error">{deleteError}</div>
         )}
 
         {isEditing ? (
@@ -210,15 +222,12 @@ function BlogDetail() {
             </div>
 
             {editError && (
-              <div className="form-error">
-                {editError}
-              </div>
+              <div className="form-error">{editError}</div>
             )}
 
             <form onSubmit={handleUpdatePost}>
               <div className="form-group">
                 <label htmlFor="edit-title">Title</label>
-
                 <input
                   id="edit-title"
                   name="title"
@@ -230,20 +239,7 @@ function BlogDetail() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="edit-author">Author</label>
-
-                <input
-                  id="edit-author"
-                  name="author"
-                  type="text"
-                  value={editForm.author}
-                  onChange={handleEditChange}
-                />
-              </div>
-
-              <div className="form-group">
                 <label htmlFor="edit-content">Content</label>
-
                 <textarea
                   id="edit-content"
                   name="content"
@@ -251,7 +247,7 @@ function BlogDetail() {
                   value={editForm.content}
                   onChange={handleEditChange}
                   required
-                ></textarea>
+                />
               </div>
 
               <div className="post-actions">
@@ -281,9 +277,7 @@ function BlogDetail() {
           <>
             <header className="blog-detail-header">
               <div className="article-category">
-                <span className="category-badge">
-                  Technology
-                </span>
+                <span className="category-badge">Technology</span>
               </div>
 
               <h1>{post.title}</h1>
@@ -295,22 +289,25 @@ function BlogDetail() {
               <div className="blog-meta">
                 <div className="author-info">
                   <div className="author-avatar">
-                    {(post.author || "A")
+                    {(post.author_name || "A")
                       .charAt(0)
                       .toUpperCase()}
                   </div>
 
                   <div>
                     <strong>
-                      {post.author || "Anonymous"}
+                      {post.author_name || "Anonymous"}
                     </strong>
-
                     <span>Author</span>
                   </div>
                 </div>
 
                 <div className="article-info">
-                  <span>{post.createdAt}</span>
+                  <span>
+                    {post.created_at
+                      ? new Date(post.created_at).toLocaleDateString()
+                      : ""}
+                  </span>
                   <span>•</span>
                   <span>3 min read</span>
                 </div>
@@ -318,10 +315,7 @@ function BlogDetail() {
             </header>
 
             <div className="blog-detail-image">
-              <img
-                src={heroImage}
-                alt={post.title}
-              />
+              <img src={heroImage} alt={post.title} />
             </div>
 
             <div className="blog-detail-content">
@@ -337,17 +331,9 @@ function BlogDetail() {
               <h2>Key Takeaways</h2>
 
               <ul>
-                <li>
-                  Content is loaded dynamically from the backend API.
-                </li>
-
-                <li>
-                  React communicates with the Express REST API.
-                </li>
-
-                <li>
-                  Each article has its own unique ID and detail page.
-                </li>
+                <li>Content is loaded dynamically from the backend API.</li>
+                <li>React communicates with the Express REST API.</li>
+                <li>Each article has its own unique ID and detail page.</li>
               </ul>
             </div>
 
@@ -357,28 +343,30 @@ function BlogDetail() {
               <span>REST API</span>
             </div>
 
-            <div className="post-actions">
-              <button
-                type="button"
-                className="edit-btn"
-                onClick={() => {
-                  setEditError("");
-                  setEditMessage("");
-                  setIsEditing(true);
-                }}
-              >
-                Edit Post
-              </button>
+            {canManagePost && (
+              <div className="post-actions">
+                <button
+                  type="button"
+                  className="edit-btn"
+                  onClick={() => {
+                    setEditError("");
+                    setEditMessage("");
+                    setIsEditing(true);
+                  }}
+                >
+                  Edit Post
+                </button>
 
-              <button
-                type="button"
-                className="delete-btn"
-                onClick={handleDeletePost}
-                disabled={deleteLoading}
-              >
-                {deleteLoading ? "Deleting..." : "Delete Post"}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="delete-btn"
+                  onClick={handleDeletePost}
+                  disabled={deleteLoading}
+                >
+                  {deleteLoading ? "Deleting..." : "Delete Post"}
+                </button>
+              </div>
+            )}
           </>
         )}
 

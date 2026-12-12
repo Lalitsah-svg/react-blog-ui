@@ -1,10 +1,15 @@
-import { NavLink } from "react-router";
+
+import { NavLink, useNavigate } from "react-router";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
-  const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role");
+  const { user, isAuthenticated, isAdmin, logout, authLoading } = useAuth();
+  const navigate = useNavigate();
 
-  const isAdmin = token && role === "admin";
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
 
   return (
     <header className="navbar">
@@ -48,7 +53,30 @@ function Navbar() {
 
         <div className="nav-status">
           <span className="status-dot"></span>
-          {isAdmin ? "Admin mode" : "Fresh stories"}
+
+          {authLoading ? (
+            "Checking session..."
+          ) : isAuthenticated ? (
+            <>
+              <span>{user?.name || "User"}</span>
+              <button
+                type="button"
+                className="nav-auth-button"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/login" className="nav-link">
+                Login
+              </NavLink>
+              <NavLink to="/signup" className="nav-auth-button">
+                Sign Up
+              </NavLink>
+            </>
+          )}
         </div>
       </div>
     </header>

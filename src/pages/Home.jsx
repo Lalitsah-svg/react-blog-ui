@@ -1,19 +1,21 @@
+
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import BlogCard from "../components/BlogCard";
+import { useAuth } from "../context/AuthContext";
 import heroImage from "../assets/hero.png";
 
 const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/posts`;
 
 function Home() {
-  const [posts, setPosts] = useState([]);
+  const { token, isAuthenticated, authLoading } = useAuth();
+  const navigate = useNavigate();
 
+  const [posts, setPosts] = useState([]);
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-
   const [category, setCategory] = useState("All");
-
   const [page, setPage] = useState(1);
   const [limit] = useState(5);
 
@@ -34,26 +36,23 @@ function Home() {
 
   const [formData, setFormData] = useState({
     title: "",
-    content: "",
-    author: "Lalit Kumar"
+    content: ""
   });
 
-  // Convert API post into BlogCard format
   const mapPostToBlog = (post) => ({
     id: post.id,
     title: post.title,
     content: [post.content],
     excerpt: post.content,
     category: "Technology",
-    author: post.author_name || post.author || "Anonymous",
-    date: post.created_at || post.createdAt,
+    author: post.author_name || "Anonymous",
+    date: post.created_at,
     readTime: "3 min read",
     image: heroImage,
     tags: ["React", "API"],
     featured: post.id === 1
   });
 
-  // Load posts with server-side search + pagination
   const loadPosts = async (currentPage = 1, currentSearch = "") => {
     try {
       setLoading(true);
@@ -74,9 +73,7 @@ function Home() {
       const result = await response.json();
 
       if (!result.success) {
-        throw new Error(
-          result.message || "Failed to load blog posts."
-        );
+        throw new Error(result.message || "Failed to load blog posts.");
       }
 
       const formattedPosts = result.data.map(mapPostToBlog);
@@ -90,32 +87,25 @@ function Home() {
     }
   };
 
-  // Load posts when page or submitted search changes
   useEffect(() => {
     loadPosts(page, searchQuery);
   }, [page, searchQuery]);
 
-  // Search button
   const handleSearch = () => {
     setPage(1);
     setSearchQuery(search);
   };
 
-  // Clear search
   const handleClearSearch = () => {
     setSearch("");
     setSearchQuery("");
     setPage(1);
   };
 
-  // Search with Enter key
   const handleSearchKeyDown = (e) => {
-    if (e.key === "Enter") {
-      handleSearch();
-    }
+    if (e.key === "Enter") handleSearch();
   };
 
-  // Input change
   const handleInputChange = (e) => {
     const { name, value } = e.target;
 
@@ -125,17 +115,18 @@ function Home() {
     }));
   };
 
-  // Create post
   const handleCreatePost = async (e) => {
     e.preventDefault();
 
     setCreateMessage("");
     setCreateError("");
 
-    if (
-      !formData.title.trim() ||
-      !formData.content.trim()
-    ) {
+    if (!isAuthenticated || !token) {
+      navigate("/login");
+      return;
+    }
+
+    if (!formData.title.trim() || !formData.content.trim()) {
       setCreateError("Title and content are required.");
       return;
     }
@@ -146,73 +137,55 @@ function Home() {
       const response = await fetch(API_URL, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
           title: formData.title.trim(),
-          content: formData.content.trim(),
-          authorId: 1
+          content: formData.content.trim()
         })
       });
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Failed to create post."
-        );
+        throw new Error(result.message || "Failed to create post.");
       }
 
       setCreateMessage("Post created successfully.");
 
       setFormData({
         title: "",
-        content: "",
-        author: "Lalit Kumar"
+        content: ""
       });
 
       setShowCreateForm(false);
 
-      // Reload current page with current search
       await loadPosts(page, searchQuery);
     } catch (err) {
-      setCreateError(
-        err.message || "Something went wrong."
-      );
+      setCreateError(err.message || "Something went wrong.");
     } finally {
       setCreateLoading(false);
     }
   };
 
-  // Categories
   const categories = [
     "All",
     ...new Set(posts.map((blog) => blog.category))
   ];
 
-  // Category filtering is client-side.
-  // Search itself is handled by the backend.
   const filteredPosts =
     category === "All"
       ? posts
-      : posts.filter(
-          (blog) => blog.category === category
-        );
+      : posts.filter((blog) => blog.category === category);
 
-  const featuredPost = posts.find(
-    (blog) => blog.featured
-  );
+  const featuredPost = posts.find((blog) => blog.featured);
 
   return (
     <main className="home-page">
-
-      {/* HERO SECTION */}
       <section className="hero-section">
         <div className="hero-content">
-
-          <span className="eyebrow">
-            WELCOME TO OUR BLOG
-          </span>
+          <span className="eyebrow">WELCOME TO OUR BLOG</span>
 
           <h1>
             Ideas, stories &amp;
@@ -230,14 +203,24 @@ function Home() {
               Explore Blog
             </Link>
 
-            <button
-              className="secondary-button"
-              onClick={() =>
-                setShowCreateForm(true)
-              }
-            >
-              Create Post
-            </button>
+            {!authLoading && (
+              isAuthenticated ? (
+                <button
+                  className="secondary-button"
+                  onClick={() => {
+                    setCreateError("");
+                    setCreateMessage("");
+                    setShowCreateForm(true);
+                  }}
+                >
+                  Create Post
+                </button>
+              ) : (
+                <Link to="/login" className="secondary-button">
+                  Login to Create Post
+                </Link>
+              )
+            )}
           </div>
         </div>
 
@@ -250,38 +233,27 @@ function Home() {
         </div>
       </section>
 
-      {/* CREATE POST FORM */}
-      {showCreateForm && (
+      {showCreateForm && isAuthenticated && (
         <section className="create-post-section">
           <div className="create-post-card">
-
             <div className="create-post-header">
               <div>
-                <span className="eyebrow">
-                  NEW ARTICLE
-                </span>
-
+                <span className="eyebrow">NEW ARTICLE</span>
                 <h2>Create a Post</h2>
               </div>
 
               <button
                 type="button"
                 className="close-button"
-                onClick={() =>
-                  setShowCreateForm(false)
-                }
+                onClick={() => setShowCreateForm(false)}
               >
                 ×
               </button>
             </div>
 
             <form onSubmit={handleCreatePost}>
-
               <div className="form-group">
-                <label htmlFor="title">
-                  Title
-                </label>
-
+                <label htmlFor="title">Title</label>
                 <input
                   id="title"
                   name="title"
@@ -289,14 +261,12 @@ function Home() {
                   placeholder="Enter post title"
                   value={formData.title}
                   onChange={handleInputChange}
+                  required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="content">
-                  Content
-                </label>
-
+                <label htmlFor="content">Content</label>
                 <textarea
                   id="content"
                   name="content"
@@ -304,33 +274,16 @@ function Home() {
                   placeholder="Write your post..."
                   value={formData.content}
                   onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="author">
-                  Author
-                </label>
-
-                <input
-                  id="author"
-                  name="author"
-                  type="text"
-                  value={formData.author}
-                  onChange={handleInputChange}
+                  required
                 />
               </div>
 
               {createError && (
-                <p className="error-message">
-                  {createError}
-                </p>
+                <p className="error-message">{createError}</p>
               )}
 
               {createMessage && (
-                <p className="success-message">
-                  {createMessage}
-                </p>
+                <p className="success-message">{createMessage}</p>
               )}
 
               <button
@@ -338,24 +291,18 @@ function Home() {
                 className="primary-button"
                 disabled={createLoading}
               >
-                {createLoading
-                  ? "Creating..."
-                  : "Publish Post"}
+                {createLoading ? "Creating..." : "Publish Post"}
               </button>
             </form>
           </div>
         </section>
       )}
 
-      {/* FEATURED POST */}
       {featuredPost && (
         <section className="featured-section">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">
-                FEATURED
-              </span>
-
+              <span className="eyebrow">FEATURED</span>
               <h2>Editor's Pick</h2>
             </div>
           </div>
@@ -364,15 +311,10 @@ function Home() {
         </section>
       )}
 
-      {/* BLOG SECTION */}
       <section className="blog-section">
-
         <div className="section-heading">
           <div>
-            <span className="eyebrow">
-              LATEST STORIES
-            </span>
-
+            <span className="eyebrow">LATEST STORIES</span>
             <h2>Explore Articles</h2>
           </div>
 
@@ -381,17 +323,13 @@ function Home() {
           </span>
         </div>
 
-        {/* SEARCH + CATEGORY */}
         <div className="blog-controls">
-
           <div className="search-wrapper">
             <input
               type="text"
               placeholder="Search stories..."
               value={search}
-              onChange={(e) =>
-                setSearch(e.target.value)
-              }
+              onChange={(e) => setSearch(e.target.value)}
               onKeyDown={handleSearchKeyDown}
             />
 
@@ -419,14 +357,8 @@ function Home() {
               <button
                 key={item}
                 type="button"
-                className={
-                  category === item
-                    ? "active"
-                    : ""
-                }
-                onClick={() =>
-                  setCategory(item)
-                }
+                className={category === item ? "active" : ""}
+                onClick={() => setCategory(item)}
               >
                 {item}
               </button>
@@ -434,14 +366,12 @@ function Home() {
           </div>
         </div>
 
-        {/* LOADING */}
         {loading && (
           <div className="loading-state">
             <p>Loading posts...</p>
           </div>
         )}
 
-        {/* ERROR */}
         {!loading && error && (
           <div className="error-state">
             <h3>Unable to load posts</h3>
@@ -450,86 +380,53 @@ function Home() {
             <button
               type="button"
               className="primary-button"
-              onClick={() =>
-                loadPosts(page, searchQuery)
-              }
+              onClick={() => loadPosts(page, searchQuery)}
             >
               Try Again
             </button>
           </div>
         )}
 
-        {/* POSTS */}
-        {!loading &&
-          !error &&
-          filteredPosts.length > 0 && (
-            <div className="blog-grid">
-              {filteredPosts.map((blog) => (
-                <BlogCard
-                  key={blog.id}
-                  blog={blog}
-                />
-              ))}
-            </div>
-          )}
+        {!loading && !error && filteredPosts.length > 0 && (
+          <div className="blog-grid">
+            {filteredPosts.map((blog) => (
+              <BlogCard key={blog.id} blog={blog} />
+            ))}
+          </div>
+        )}
 
-        {/* EMPTY */}
-        {!loading &&
-          !error &&
-          filteredPosts.length === 0 && (
-            <div className="empty-state">
-              <span>⌕</span>
+        {!loading && !error && filteredPosts.length === 0 && (
+          <div className="empty-state">
+            <span>⌕</span>
+            <h3>No stories found</h3>
+            <p>Try a different search term or category.</p>
+          </div>
+        )}
 
-              <h3>
-                No stories found
-              </h3>
+        {!loading && !error && pagination.totalPages > 1 && (
+          <div className="pagination">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            >
+              ← Previous
+            </button>
 
-              <p>
-                Try a different search term
-                or category.
-              </p>
-            </div>
-          )}
+            <span>
+              Page {pagination.page} of {pagination.totalPages}
+            </span>
 
-        {/* PAGINATION */}
-        {!loading &&
-          !error &&
-          pagination.totalPages > 1 && (
-            <div className="pagination">
-
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() =>
-                  setPage(page - 1)
-                }
-              >
-                ← Previous
-              </button>
-
-              <span>
-                Page {pagination.page} of{" "}
-                {pagination.totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={
-                  page >=
-                  pagination.totalPages
-                }
-                onClick={() =>
-                  setPage(page + 1)
-                }
-              >
-                Next →
-              </button>
-
-            </div>
-          )}
-
+            <button
+              type="button"
+              disabled={page >= pagination.totalPages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next →
+            </button>
+          </div>
+        )}
       </section>
-
     </main>
   );
 }
